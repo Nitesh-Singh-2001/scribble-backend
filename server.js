@@ -19,7 +19,7 @@ const io = new Server(server, {
   }
 });
 
-const ROUND_TIME = 60; 
+const ROUND_TIME = 60;
 const MAX_ROUNDS = 5;
 
 // Store room state
@@ -63,7 +63,8 @@ const broadcastUpdateGame = (roomName) => {
       wordHint: displayWord,
       timeLeft: room.timeLeft,
       isRoundActive: room.isRoundActive,
-      currentRound: room.currentRound
+      currentRound: room.currentRound,
+      hasStarted: room.hasStarted
     });
   });
 };
@@ -170,7 +171,8 @@ io.on("connection", (socket) => {
         timeLeft: ROUND_TIME,
         timerInterval: null,
         isRoundActive: false,
-        currentRound: 1
+        currentRound: 1,
+        hasStarted: false
       };
     }
 
@@ -194,11 +196,21 @@ io.on("connection", (socket) => {
     if (currentRoom.drawingHistory.length > 0) {
       socket.emit("load_history", currentRoom.drawingHistory);
     }
+  });
 
-    // If they are the first player and drawer, give them words immediately
-    if (currentRoom.players.length === 1 && currentRoom.players[0].isDrawing) {
-      const randomSet = WORD_SETS[Math.floor(Math.random() * WORD_SETS.length)];
-      socket.emit("receive_word_choices", randomSet);
+  socket.on("start_game", (room) => {
+    if (rooms[room] && rooms[room].players.length >= 2 && !rooms[room].hasStarted) {
+      rooms[room].hasStarted = true;
+      rooms[room].currentRound = 1;
+
+      broadcastUpdateGame(room);
+
+      // Give choices to the first drawer to kick it off
+      const drawer = rooms[room].players.find(p => p.isDrawing);
+      if (drawer) {
+        const randomSet = WORD_SETS[Math.floor(Math.random() * WORD_SETS.length)];
+        io.to(drawer.id).emit("receive_word_choices", randomSet);
+      }
     }
   });
 
